@@ -30,8 +30,10 @@ const unsplash = (id, w = 1400) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&q=70&w=${w}`;
 
 export const SCENES = {
-  towRedCar: unsplash('photo-1673187139211-1e7ec3dd60ec'),
-  towTruck: unsplash('photo-1682033239272-6b60b828a9a2'),
+  // dépanneuse jaune + dépanneur en tenue (onboarding, connexion, espace pro)
+  towOperator: unsplash('photo-1738101996177-13110d20a973'),
+  // voiture chargée sur un plateau (cartes « Dépanneur », profil)
+  towTruck: unsplash('photo-1686966933735-305bd8fe0a77'),
   mechanic: unsplash('photo-1771340012319-0b4fca008b54'),
   workshop: unsplash('photo-1727893119356-1702fe921cf9')
 };

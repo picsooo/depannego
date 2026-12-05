@@ -627,7 +627,7 @@ export default function App() {
                 <Photo
                   key={currentSlide.mode}
                   className="onboard-photo"
-                  src={currentSlide.mode === 'rescue' ? SCENES.towRedCar : SCENES.workshop}
+                  src={currentSlide.mode === 'rescue' ? SCENES.towOperator : SCENES.workshop}
                   alt=""
                 />
                 <div className="glow-orb" />
@@ -676,7 +676,7 @@ export default function App() {
         {renderHeader('Connexion', 'onboarding')}
         <div className="page auth-page">
           <div className="auth-side">
-            <Photo className="auth-side-photo" src={SCENES.towRedCar} />
+            <Photo className="auth-side-photo" src={SCENES.towOperator} />
             <div className="auth-side-copy">
               <b>Assistance routière 24h/24</b>
               <span>Dépanneurs et mécaniciens vérifiés, suivis en temps réel sur la carte.</span>
@@ -758,7 +758,7 @@ export default function App() {
         {renderHeader('Inscription', 'login')}
         <div className="page auth-page">
           <div className="auth-side">
-            <Photo className="auth-side-photo" src={SCENES.towRedCar} />
+            <Photo className="auth-side-photo" src={SCENES.towOperator} />
             <div className="auth-side-copy">
               <b>Assistance routière 24h/24</b>
               <span>Dépanneurs et mécaniciens vérifiés, suivis en temps réel sur la carte.</span>
@@ -1943,7 +1943,7 @@ export default function App() {
         {renderHeader(`Section ${role}`)}
         <div className="page home-page">
           <div className="worker-hero">
-            <Photo className="worker-hero-photo" src={role === 'Mécanicien' ? SCENES.mechanic : SCENES.towRedCar} />
+            <Photo className="worker-hero-photo" src={role === 'Mécanicien' ? SCENES.mechanic : SCENES.towOperator} />
             <div className="worker-hero-copy">
               <div className="eyebrow">ESPACE PROFESSIONNEL · {role.toUpperCase()}</div>
               <h1>Tableau de bord {role}</h1>
