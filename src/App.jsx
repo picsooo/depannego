@@ -5,7 +5,7 @@ import {
   Plus, Search, Send, Settings, ShieldCheck, Star, Truck, UserRound, Wrench,
   X, CarFront, CalendarDays, ClipboardList, Heart, LogOut,
   CircleHelp, CreditCard, Mic, Volume2, Lock, Unlock, Users, BarChart3,
-  Eye, EyeOff, Share2, Trash2, KeyRound
+  Eye, EyeOff, Share2, Trash2, KeyRound, Moon, Sun
 } from 'lucide-react';
 import InteractiveMap from './components/InteractiveMap.jsx';
 import {
@@ -52,6 +52,20 @@ function Photo({ src, alt = '', className = '' }) {
         <img src={src} alt={alt} loading="lazy" onLoad={() => setState('ok')} onError={() => setState('error')} />
       )}
     </div>
+  );
+}
+
+function ThemeSwitch() {
+  const isLight = typeof window !== 'undefined' && window.location.pathname.startsWith('/v2');
+  return (
+    <nav className="theme-switch" aria-label="Choix du thème">
+      <a href="/v1" className={!isLight ? 'on' : ''} title="Thème sombre">
+        <Moon size={14} /> <span>Sombre</span>
+      </a>
+      <a href="/v2" className={isLight ? 'on' : ''} title="Thème clair">
+        <Sun size={14} /> <span>Clair</span>
+      </a>
+    </nav>
   );
 }
 
@@ -546,6 +560,7 @@ export default function App() {
       </div>
       {title && <span className="header-title">{title}</span>}
       <div className="header-right-actions">
+        <ThemeSwitch />
         <span className="role-badge-chip">{role}</span>
         <button
           type="button"
@@ -613,9 +628,12 @@ export default function App() {
         <div className="onboard-top">
           <Logo />
           <span className="step-badge">{currentSlide.step}</span>
-          <button type="button" className="skip" onClick={() => go('login')}>
-            SKIP
-          </button>
+          <div className="onboard-top-right">
+            <ThemeSwitch />
+            <button type="button" className="skip" onClick={() => go('login')}>
+              SKIP
+            </button>
+          </div>
         </div>
 
         <div className="onboard-grid">
@@ -2604,6 +2622,8 @@ export default function App() {
                 <X />
               </button>
             </div>
+            <div className="role-label">THÈME</div>
+            <div className="drawer-theme"><ThemeSwitch /></div>
             <div className="role-label">ESPACE UTILISATEUR</div>
             {['Conducteur', 'Dépanneur', 'Mécanicien', 'Administrateur'].map((r) => (
               <button
