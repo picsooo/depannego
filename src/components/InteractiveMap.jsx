@@ -149,6 +149,8 @@ function MapInner({
     mapRef.current = map;
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
+    // On retire le préfixe « 🇺🇦 Leaflet » (seule la mention OpenStreetMap, obligatoire, reste)
+    map.attributionControl.setPrefix(false);
 
     const userIcon = L.divIcon({
       className: 'dg-map-marker',
