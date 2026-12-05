@@ -111,7 +111,8 @@ function MapInner({
   showRoute = false,
   customCenter = null,
   customLabel = '',
-  live = true
+  live = true,
+  userOnly = false
 }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
@@ -157,7 +158,7 @@ function MapInner({
     });
     userMarkerRef.current = L.marker(initialPos, { icon: userIcon, zIndexOffset: 1000 })
       .addTo(map)
-      .bindPopup(`<b>${escapeHtml(customLabel || 'Votre position')}</b>`);
+      .bindPopup(`<b>${escapeHtml(customLabel || 'Vous êtes ici')}</b>`);
 
     markersLayerRef.current = L.layerGroup().addTo(map);
     setReady(true);
@@ -226,7 +227,7 @@ function MapInner({
       routeLayerRef.current = null;
     }
 
-    const list = providers.length > 0 ? providers : selectedProvider ? [selectedProvider] : [];
+    const list = userOnly ? [] : providers.length > 0 ? providers : selectedProvider ? [selectedProvider] : [];
     const boundsPoints = [userCoords];
 
     list.forEach((p, i) => {
@@ -374,9 +375,9 @@ function MapInner({
           if (visible) map.flyToBounds(b, { maxZoom: 14, duration: 0.8 });
           else map.fitBounds(b, { maxZoom: 14, animate: false });
         } else if (visible) {
-          map.flyTo(userCoords, 13, { duration: 0.8 });
+          map.flyTo(userCoords, 16, { duration: 0.8 });
         } else {
-          map.setView(userCoords, 13, { animate: false });
+          map.setView(userCoords, 16, { animate: false });
         }
       } catch {
         try { map.setView(userCoords, 13, { animate: false }); } catch { /* carte pas prête */ }
@@ -391,7 +392,7 @@ function MapInner({
     };
     // userCoordsKey évite de tout relancer à chaque petite variation GPS
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, providers, selectedProvider, showRoute, userCoordsKey, live]);
+  }, [ready, providers, selectedProvider, showRoute, userCoordsKey, live, userOnly]);
 
   const handleRecenter = () => {
     if (!navigator.geolocation) {

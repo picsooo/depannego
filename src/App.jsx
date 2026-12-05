@@ -892,14 +892,8 @@ export default function App() {
                 Plein écran
               </button>
             </div>
-            <InteractiveMap
-              providers={ALL_PROVIDERS}
-              selectedProvider={selectedProvider}
-              onSelectProvider={(p) => {
-                setSelectedProvider(p);
-                go('provider-detail');
-              }}
-            />
+            {/* Accueil : uniquement la position du conducteur */}
+            <InteractiveMap userOnly />
           </div>
         </div>
       </>
