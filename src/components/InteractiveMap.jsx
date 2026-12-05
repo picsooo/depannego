@@ -15,7 +15,37 @@ const TILES = {
 const escapeHtml = (s = '') =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export default function InteractiveMap({
+class MapErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed) {
+      return (
+        <div className="map-wrapper">
+          <div className="map-shell map-error">
+            <span className="map-status"><i /> Carte momentanément indisponible</span>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function InteractiveMap(props) {
+  return (
+    <MapErrorBoundary>
+      <MapInner {...props} />
+    </MapErrorBoundary>
+  );
+}
+
+function MapInner({
   small = false,
   tall = false,
   providers = [],
@@ -74,13 +104,14 @@ export default function InteractiveMap({
     setStatus('Carte active');
 
     // La carte peut être créée dans un conteneur qui s'anime : on recalcule sa taille
-    const ro = new ResizeObserver(() => map.invalidateSize());
+    const ro = new ResizeObserver(() => { try { map.invalidateSize(); } catch { /* ignore */ } });
     ro.observe(hostRef.current);
 
     if (!customCenter && navigator.geolocation) {
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
           const live = [pos.coords.latitude, pos.coords.longitude];
+          if (!Number.isFinite(live[0]) || !Number.isFinite(live[1])) return;
           setUserCoords(live);
           setGpsActive(true);
           setGpsNotice('');
@@ -196,11 +227,27 @@ export default function InteractiveMap({
         .catch(() => {});
     }
 
-    if (boundsPoints.length > 1) {
-      map.flyToBounds(L.latLngBounds(boundsPoints).pad(0.25), { maxZoom: 14, duration: 0.8 });
-    } else {
-      map.flyTo(userCoords, 13, { duration: 0.8 });
-    }
+    // Cadrage : animé seulement si la carte a une vraie taille à l'écran
+    // (sinon Leaflet calcule des coordonnées NaN et plante).
+    const frame = () => {
+      try {
+        const size = map.getSize();
+        const visible = size.x > 0 && size.y > 0 && document.visibilityState === 'visible';
+        if (boundsPoints.length > 1) {
+          const b = L.latLngBounds(boundsPoints).pad(0.25);
+          if (visible) map.flyToBounds(b, { maxZoom: 14, duration: 0.8 });
+          else map.fitBounds(b, { maxZoom: 14, animate: false });
+        } else if (visible) {
+          map.flyTo(userCoords, 13, { duration: 0.8 });
+        } else {
+          map.setView(userCoords, 13, { animate: false });
+        }
+      } catch {
+        try { map.setView(userCoords, 13, { animate: false }); } catch { /* carte pas prête */ }
+      }
+    };
+    map.invalidateSize();
+    frame();
 
     return () => {
       cancelled = true;
@@ -210,7 +257,7 @@ export default function InteractiveMap({
   const handleRecenter = () => {
     if (!navigator.geolocation) {
       setGpsNotice('Géolocalisation non supportée — position par défaut (Alger Centre).');
-      mapRef.current?.flyTo(DEFAULT_CENTER, 14);
+      mapRef.current?.setView(DEFAULT_CENTER, 14);
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -220,13 +267,13 @@ export default function InteractiveMap({
         setGpsActive(true);
         setGpsNotice('');
         userMarkerRef.current?.setLatLng(coords);
-        mapRef.current?.flyTo(coords, 15, { duration: 0.9 });
+        try { mapRef.current?.flyTo(coords, 15, { duration: 0.9 }); } catch { mapRef.current?.setView(coords, 15); }
         setStatus('Centré sur votre position');
       },
       () => {
         setGpsActive(false);
         setGpsNotice('Autorisation GPS refusée — position par défaut (Alger Centre).');
-        mapRef.current?.flyTo(DEFAULT_CENTER, 14);
+        mapRef.current?.setView(DEFAULT_CENTER, 14);
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
