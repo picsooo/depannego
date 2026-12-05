@@ -8,6 +8,7 @@ import {
   Eye, EyeOff, Share2, Trash2, KeyRound, Moon, Sun
 } from 'lucide-react';
 import InteractiveMap from './components/InteractiveMap.jsx';
+import MapIllustration from './components/MapIllustration.jsx';
 import {
   DEPANNAGE_PROVIDERS,
   MECHANIC_PROVIDERS,
@@ -639,7 +640,7 @@ export default function App() {
         <div className="onboard-grid">
           <div className={`onboard-art ${currentSlide.mode === 'map' ? 'map' : ''}`}>
             {currentSlide.mode === 'map' ? (
-              <InteractiveMap providers={DEPANNAGE_PROVIDERS.slice(0, 2)} />
+              <MapIllustration />
             ) : (
               <div className="mechanic-illustration has-photo">
                 <Photo
