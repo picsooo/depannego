@@ -112,7 +112,8 @@ function MapInner({
   customCenter = null,
   customLabel = '',
   live = true,
-  userOnly = false
+  userOnly = false,
+  hideUser = false
 }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
@@ -158,8 +159,9 @@ function MapInner({
       iconSize: [22, 22],
       iconAnchor: [11, 11]
     });
-    userMarkerRef.current = L.marker(initialPos, { icon: userIcon, zIndexOffset: 1000 })
-      .addTo(map)
+    userMarkerRef.current = L.marker(initialPos, { icon: userIcon, zIndexOffset: 1000 });
+    if (!hideUser) userMarkerRef.current.addTo(map);
+    userMarkerRef.current
       .bindPopup(`<b>${escapeHtml(customLabel || 'Vous êtes ici')}</b>`);
 
     markersLayerRef.current = L.layerGroup().addTo(map);
@@ -230,26 +232,32 @@ function MapInner({
     }
 
     const list = userOnly ? [] : providers.length > 0 ? providers : selectedProvider ? [selectedProvider] : [];
-    const boundsPoints = [userCoords];
+    const boundsPoints = hideUser ? [] : [userCoords];
 
     list.forEach((p, i) => {
       if (!p.coords) return;
       const isSelected = selectedProvider && selectedProvider.id === p.id;
       const photo = PORTRAITS.get(p.photo) || p.photo;
+      const kind = p.kind || (p.type === 'mecanicien' ? 'meca' : 'dep');
+      const badge = p.badge || (kind === 'meca' ? '🔧' : kind === 'client' ? '🆘' : '🚛');
       const icon = L.divIcon({
         className: 'dg-map-marker',
-        html: `<div class="dg-pro-pin ${isSelected ? 'is-active' : ''} ${p.type === 'mecanicien' ? 'is-meca' : ''}" style="animation-delay:${i * 70}ms">
+        html: `<div class="dg-pro-pin ${isSelected ? 'is-active' : ''} ${kind === 'meca' ? 'is-meca' : ''} ${kind === 'client' ? 'is-client' : ''} ${p.isSelf ? 'is-self' : ''}" style="animation-delay:${i * 70}ms">
                  <img src="${photo}" alt="" onerror="this.style.display='none'"/>
-                 <span class="dg-pin-badge">${p.type === 'mecanicien' ? '🔧' : '🚛'}</span>
+                 <span class="dg-pin-badge">${badge}</span>
                </div>`,
         iconSize: [44, 52],
         iconAnchor: [22, 50],
         popupAnchor: [0, -46]
       });
 
-      const marker = L.marker(p.coords, { icon, riseOnHover: true, dgId: p.id }).addTo(layer);
+      const marker = L.marker(p.coords, { icon, riseOnHover: true, dgId: p.id, zIndexOffset: p.isSelf ? 900 : 0 }).addTo(layer);
       marker.bindPopup(
-        `<div class="dg-popup">
+        p.popupLines
+          ? `<div class="dg-popup"><strong>${escapeHtml(p.name)}</strong>${p.popupLines
+              .map((l, k) => (k === p.popupLines.length - 1 ? `<em>${escapeHtml(l)}</em>` : `<span>${escapeHtml(l)}</span>`))
+              .join('')}</div>`
+          : `<div class="dg-popup">
           <strong>${escapeHtml(p.name)}</strong>
           <span>${escapeHtml(p.city)} · ★ ${escapeHtml(p.rating)}</span>
           <em>${escapeHtml(p.eta)} · ${escapeHtml(p.price)}</em>
@@ -345,7 +353,7 @@ function MapInner({
     // Les autres véhicules circulent autour de l'utilisateur
     if (live) {
       list.slice(0, 8).forEach((p, i) => {
-        if (!p.coords || (showRoute && selectedProvider?.id === p.id)) return;
+        if (!p.coords || p.kind === 'client' || p.isSelf || (showRoute && selectedProvider?.id === p.id)) return;
         const marker = markerById[p.id];
         if (!marker) return;
         fetchRoute(p.coords, userCoords)
@@ -372,8 +380,8 @@ function MapInner({
       try {
         const size = map.getSize();
         const visible = size.x > 0 && size.y > 0 && document.visibilityState === 'visible';
-        if (boundsPoints.length > 1) {
-          const b = L.latLngBounds(boundsPoints).pad(0.25);
+        if (boundsPoints.length > 1 || (hideUser && boundsPoints.length === 1)) {
+          const b = L.latLngBounds(boundsPoints.length === 1 ? [boundsPoints[0], boundsPoints[0]] : boundsPoints).pad(0.25);
           if (visible) map.flyToBounds(b, { maxZoom: 14, duration: 0.8 });
           else map.fitBounds(b, { maxZoom: 14, animate: false });
         } else if (visible) {

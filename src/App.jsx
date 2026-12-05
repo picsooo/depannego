@@ -539,6 +539,33 @@ export default function App() {
     ];
   }, [role]);
 
+  // Carte de l'espace pro : sa propre position + les clients qui ont envoyé une demande
+  const workerMapPoints = useMemo(() => {
+    const isMeca = role === 'Mécanicien';
+    const me = (isMeca ? MECHANIC_PROVIDERS : DEPANNAGE_PROVIDERS)[0];
+    const self = me && {
+      ...me,
+      // position de démo propre à chaque métier (le dépanneur et le mécanicien ne sont pas au même endroit)
+      coords: isMeca ? [36.7525, 3.042] : [36.7215, 3.183],
+      id: `self-${me.id}`,
+      kind: isMeca ? 'meca' : 'dep',
+      isSelf: true,
+      name: `Vous · ${me.name}`,
+      popupLines: [isMeca ? 'Mécanicien · Alger Centre' : 'Dépanneur · Bab Ezzouar', workerOnline ? 'En ligne · prêt à intervenir' : 'Hors ligne']
+    };
+    const clients = workerRequests
+      .filter((r) => r.status !== 'refused' && r.coords)
+      .map((r) => ({
+        id: `client-${r.id}`,
+        kind: 'client',
+        coords: r.coords,
+        photo: r.avatar,
+        name: r.clientName,
+        popupLines: [`${r.issue} · ${r.location}`, `${r.price} · ${r.time}`]
+      }));
+    return self ? [self, ...clients] : clients;
+  }, [role, workerRequests, workerOnline]);
+
   const isAuthOrIntro = ['splash', 'onboarding', 'login', 'signup'].includes(screen);
 
   const renderHeader = (title, backTarget = null) => (
@@ -2056,8 +2083,17 @@ export default function App() {
           </div>
 
           <div className="worker-map-below">
-            <h2 className="subheading">Zone de couverture GPS</h2>
-            <InteractiveMap tall providers={DEPANNAGE_PROVIDERS.slice(0, 2)} />
+            <h2 className="subheading">Ma position & clients à proximité</h2>
+            <p className="muted worker-map-legend">
+              <span className="legend-dot legend-self" /> Vous ({role})
+              <span className="legend-dot legend-client" /> Clients en attente ({workerRequests.filter((r) => r.status !== 'refused').length})
+            </p>
+            <InteractiveMap
+              tall
+              hideUser
+              live={false}
+              providers={workerMapPoints}
+            />
           </div>
         </div>
       </>
