@@ -4,7 +4,7 @@ Application Web React + Vite responsive dédiée à l'assistance routière, au d
 
 ## Lancement rapide sous Windows (VS Code / Terminal)
 
-1. Extraire le fichier **`DepanneGo_V15_DESIGN_PRO.zip`** dans un dossier (par exemple `C:\DepanneGo_FINAL_CORRIGE`).
+1. Extraire le fichier **`DepanneGo_V16.zip`** dans un dossier (par exemple `C:\DepanneGo_FINAL_CORRIGE`).
 2. Ouvrir ce dossier dans **VS Code** (`Fichier > Ouvrir le dossier`).
 3. Ouvrir le terminal intégré (`Ctrl + ù` ou `Terminal > Nouveau terminal`) et exécuter :
 
@@ -37,6 +37,15 @@ npm run dev
 - **Photos réelles** (`src/data/photos.js`) : portraits des dépanneurs/mécaniciens, photos de dépanneuses et d'ateliers (Unsplash, licence libre) sur l'accueil, l'onboarding, la connexion, le profil pro et l'espace pro. Sans Internet, l'appli revient automatiquement aux images locales.
 - **Carte GPS corrigée** : Leaflet est maintenant installé via npm (plus de dépendance à unpkg), les marqueurs s'affichent dès l'ouverture (bug corrigé), fond de carte clair et net (bouton pour passer en sombre), marqueurs avec photo du professionnel, itinéraire animé.
 - **Animations** : transition entre les pages, apparition des cartes en cascade, survols, chargement des images et de la carte en fondu. Désactivées automatiquement si l'utilisateur a choisi « réduire les animations ».
+
+## Nouveautés V16
+
+- **Carte OpenStreetMap + Leaflet** centrée sur Alger, avec des **véhicules qui roulent sur les vraies routes** (itinéraires calculés par OSRM), comme dans une appli de VTC.
+- **Suivi d'intervention en direct** : le dépanneur se déplace sur la carte jusqu'à votre position, avec la distance et le temps restants mis à jour en continu.
+- **Deux thèmes** : sombre (`/` ou `/v1`) et clair (`/v2`), avec un sélecteur en haut de l'écran.
+- Correction : l'appli ne devient plus blanche quand on autorise la position GPS.
+
+> Une connexion Internet est nécessaire pour la carte, les itinéraires et les photos.
 
 ## Carte GPS (Leaflet + OpenStreetMap)
 
