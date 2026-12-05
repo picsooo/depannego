@@ -120,5 +120,7 @@ html[data-theme='light'] {
 @media (max-width: 959px) {
   .version-switch { top: auto; bottom: 86px; }
 }
+/* Sur l'onboarding, on le place sous la barre du logo */
+@media (min-width: 960px) { .app-shell.is-intro ~ .version-switch { top: 84px; } }
 
 [data-theme='light'] .brand-logo { filter: brightness(0.7) saturate(1.4); }
