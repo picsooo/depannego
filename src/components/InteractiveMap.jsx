@@ -13,10 +13,12 @@ const TILES = {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     subdomains: 'abc'
   },
+  // CARTO exige maintenant une clé API : on assombrit les tuiles OpenStreetMap avec un filtre CSS
   sombre: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-    subdomains: 'abcd'
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    subdomains: 'abc',
+    className: 'dg-tiles-dark'
   }
 };
 
@@ -211,7 +213,8 @@ function MapInner({
     const layer = L.tileLayer(t.url, {
       maxZoom: 19,
       subdomains: t.subdomains,
-      attribution: t.attribution
+      attribution: t.attribution,
+      className: t.className || ''
     });
     layer.on('load', () => setTilesLoaded(true));
     layer.on('tileerror', () => setStatus('Connexion Internet requise pour la carte'));

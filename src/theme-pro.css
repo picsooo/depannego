@@ -663,3 +663,24 @@ button.home-search { width: 100%; text-align: left; font: inherit; color: var(--
 .legend-dot:first-child { margin-left: 0; }
 .legend-self { background: var(--accent); }
 .legend-client { background: #FF5A5F; }
+
+/* Fond de carte sombre (OpenStreetMap filtré) */
+.dg-tiles-dark { filter: invert(1) hue-rotate(185deg) brightness(0.92) contrast(0.92) saturate(0.55); }
+
+/* Onboarding étape 3 : image de la carte qui remplit tout le cadre */
+.onboard-map-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.onboard-art.map { padding: 0 !important; }
+
+/* Onboarding : typographie plus aérée, titres plus grands */
+.onboard-copy .eyebrow { display: block; margin-bottom: 6px; }
+.onboard-copy h1 {
+  font-size: clamp(28px, 3.4vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  margin: 8px 0 16px;
+}
+.onboard-copy p { font-size: 15.5px; line-height: 1.65; margin: 0 0 22px; max-width: 470px; }
+@media (max-width: 859px) {
+  .onboard-copy p { margin-left: auto; margin-right: auto; }
+}
+.onboard-copy .dots { margin: 0 0 22px; }

@@ -8,7 +8,7 @@ import {
   Eye, EyeOff, Share2, Trash2, KeyRound, Moon, Sun
 } from 'lucide-react';
 import InteractiveMap from './components/InteractiveMap.jsx';
-import MapIllustration from './components/MapIllustration.jsx';
+import imgSuiviAlger from './assets/images/suivi-alger-centre.webp';
 import {
   DEPANNAGE_PROVIDERS,
   MECHANIC_PROVIDERS,
@@ -399,6 +399,16 @@ export default function App() {
     notify(`Bienvenue sur Dépanne Go (${detectedRole})`);
   };
 
+  // Connexion Google / Apple : on garde l'espace choisi (Conducteur par défaut),
+  // sans deviner le rôle à partir de l'e-mail tapé dans le formulaire.
+  const handleSocialLogin = (provider) => {
+    // L'espace administrateur ne s'ouvre jamais via Google / Apple
+    const target = role === 'Administrateur' ? 'Conducteur' : role;
+    setRole(target);
+    navigateByRole(target);
+    notify(`Connecté avec ${provider} · espace ${target}`);
+  };
+
   const handleSignup = (e) => {
     if (e) e.preventDefault();
     if (!form.name.trim() || !form.email.trim() || !form.password.trim()) {
@@ -668,7 +678,7 @@ export default function App() {
         <div className="onboard-grid">
           <div className={`onboard-art ${currentSlide.mode === 'map' ? 'map' : ''}`}>
             {currentSlide.mode === 'map' ? (
-              <MapIllustration />
+              <img className="onboard-map-img" src={imgSuiviAlger} alt="Suivi en temps réel sur la carte d'Alger" />
             ) : (
               <div className="mechanic-illustration has-photo">
                 <Photo
@@ -779,10 +789,10 @@ export default function App() {
 
             <div className="separator">CONNECTER VIA</div>
             <div className="social-row">
-              <button type="button" onClick={() => handleLogin()}>
+              <button type="button" onClick={() => handleSocialLogin('Google')}>
                 Google
               </button>
-              <button type="button" onClick={() => handleLogin()}>
+              <button type="button" onClick={() => handleSocialLogin('Apple')}>
                 Apple
               </button>
             </div>
