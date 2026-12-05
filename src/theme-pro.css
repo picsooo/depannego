@@ -600,3 +600,56 @@ h2 { letter-spacing: -0.02em; color: var(--text); }
 @keyframes dg-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 .map-illu-phone .map-illu-notch { animation: none; }
 @media (max-width: 600px) { .map-illu-chip { font-size: 10.5px; padding: 5px 9px; } }
+
+/* Accueil : barre de recherche -> choix Dépanneur / Mécanicien */
+.home-search-wrap { position: relative; z-index: 20; }
+button.home-search { width: 100%; text-align: left; font: inherit; color: var(--text-2) !important; }
+.home-search span { flex: 1; }
+.home-search-chevron { transition: transform 0.25s var(--ease); }
+.home-search.is-open { border-color: var(--accent) !important; box-shadow: 0 0 0 4px var(--accent-soft) !important; }
+.home-search.is-open .home-search-chevron { transform: rotate(90deg); }
+.service-menu-backdrop { position: fixed; inset: 0; z-index: 1; }
+.service-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 2;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: var(--shadow-2);
+  animation: dg-menu 0.22s var(--ease) both;
+}
+.service-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  transition: background 0.18s;
+}
+.service-menu button:hover { background: var(--surface-2); }
+.service-menu button > svg { color: var(--text-3); }
+.service-menu-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+}
+.service-menu-icon.meca { background: rgba(255, 176, 32, 0.14); color: #E39B00; }
+.service-menu-text { flex: 1; display: grid; gap: 2px; }
+.service-menu-text b { font-size: 14.5px; }
+.service-menu-text small { color: var(--text-2); font-size: 12px; }
+@keyframes dg-menu { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }

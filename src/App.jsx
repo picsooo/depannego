@@ -171,6 +171,7 @@ export default function App() {
   const [onboard, setOnboard] = useState(0);
   const [role, setRole] = useState(saved.role || 'Conducteur');
   const [menu, setMenu] = useState(false);
+  const [serviceMenu, setServiceMenu] = useState(false);
   const [toast, setToast] = useState('');
 
   const [userProfile, setUserProfile] = useState(
@@ -874,10 +875,54 @@ export default function App() {
             </button>
           </div>
 
-          <div className="home-search" onClick={() => go('providers')}>
-            <Search size={17} />
-            <span>Quel service voulez-vous ?</span>
-            <ChevronRight size={17} />
+          <div className="home-search-wrap">
+            <button
+              type="button"
+              className={`home-search ${serviceMenu ? 'is-open' : ''}`}
+              onClick={() => setServiceMenu((v) => !v)}
+              aria-expanded={serviceMenu}
+            >
+              <Search size={17} />
+              <span>Quel service voulez-vous ?</span>
+              <ChevronRight size={17} className="home-search-chevron" />
+            </button>
+            {serviceMenu && (
+              <>
+                <div className="service-menu-backdrop" onClick={() => setServiceMenu(false)} />
+                <div className="service-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setServiceMenu(false);
+                      go('providers');
+                    }}
+                  >
+                    <span className="service-menu-icon"><Truck size={18} /></span>
+                    <span className="service-menu-text">
+                      <b>Dépanneur</b>
+                      <small>Remorquage & dépannage rapide</small>
+                    </span>
+                    <ChevronRight size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setServiceMenu(false);
+                      go('mechanics');
+                    }}
+                  >
+                    <span className="service-menu-icon meca"><Wrench size={18} /></span>
+                    <span className="service-menu-text">
+                      <b>Mécanicien</b>
+                      <small>Diagnostic & réparation sur place</small>
+                    </span>
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="home-middle-services">
