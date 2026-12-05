@@ -1116,10 +1116,8 @@ export default function App() {
               <span>LIVE TRACKING ACTIVE</span>
             </div>
 
-            <div className="live-truck-orb">
-              <div className="live-truck-inner">
-                <Truck size={26} />
-              </div>
+            <div className="live-tracking-map">
+              <InteractiveMap tall selectedProvider={selectedProvider} showRoute />
             </div>
 
             <div className="glass-eta-card">

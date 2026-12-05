@@ -552,3 +552,7 @@ h2 { letter-spacing: -0.02em; color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Suivi en direct : carte façon VTC */
+.live-tracking-map { width: 100%; margin: 6px 0 14px; }
+.live-tracking-map .map-shell.map-tall { height: min(52vh, 460px) !important; }

@@ -13,9 +13,9 @@ document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isV2
 
 function VersionSwitch() {
   return (
-    <nav className="version-switch" aria-label="Choix de la version">
-      <a href="/v1" className={!isV2 ? "on" : ""}>Version 1 · Sombre</a>
-      <a href="/v2" className={isV2 ? "on" : ""}>Version 2 · Claire</a>
+    <nav className="version-switch" aria-label="Choix du thème">
+      <a href="/v1" className={!isV2 ? "on" : ""}>Thème sombre</a>
+      <a href="/v2" className={isV2 ? "on" : ""}>Thème clair</a>
     </nav>
   );
 }

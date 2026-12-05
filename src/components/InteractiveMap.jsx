@@ -8,9 +8,66 @@ const DEFAULT_CENTER = [36.7538, 3.0588]; // Alger Centre par défaut
 
 // Fonds de carte nets (tuiles Retina @2x)
 const TILES = {
-  clair: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-  sombre: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+  clair: {
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    subdomains: 'abc'
+  },
+  sombre: {
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    subdomains: 'abcd'
+  }
 };
+
+// ---------- Itinéraires routiers (OSRM) + animation des véhicules ----------
+const routeCache = new Map();
+function fetchRoute(from, to) {
+  const key = `${from.join(',')}>${to.join(',')}`;
+  if (!routeCache.has(key)) {
+    routeCache.set(
+      key,
+      fetch(
+        `https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`
+      )
+        .then((r) => r.json())
+        .then((d) => {
+          const r = d.routes?.[0];
+          if (!r) throw new Error('no route');
+          return {
+            points: r.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+            distance: r.distance,
+            duration: r.duration
+          };
+        })
+        .catch((e) => {
+          routeCache.delete(key);
+          throw e;
+        })
+    );
+  }
+  return routeCache.get(key);
+}
+
+function buildPath(points) {
+  const cum = [0];
+  for (let i = 1; i < points.length; i++) {
+    cum.push(cum[i - 1] + L.latLng(points[i - 1]).distanceTo(points[i]));
+  }
+  return { points, cum, total: cum[cum.length - 1] };
+}
+
+function pointAt(path, d) {
+  const { points, cum, total } = path;
+  if (d <= 0) return points[0];
+  if (d >= total) return points[points.length - 1];
+  let i = 1;
+  while (i < cum.length && cum[i] < d) i++;
+  const t = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+  const a = points[i - 1];
+  const b = points[i];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
 
 const escapeHtml = (s = '') =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,7 +110,8 @@ function MapInner({
   onSelectProvider = null,
   showRoute = false,
   customCenter = null,
-  customLabel = ''
+  customLabel = '',
+  live = true
 }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
@@ -71,6 +129,8 @@ function MapInner({
   const [gpsActive, setGpsActive] = useState(false);
   const [gpsNotice, setGpsNotice] = useState('');
   const [userCoords, setUserCoords] = useState(customCenter || DEFAULT_CENTER);
+  // position arrondie (~100 m) : on ne recalcule les trajets que si on bouge vraiment
+  const userCoordsKey = userCoords.map((v) => v.toFixed(3)).join(',');
 
   // 1) Création de la carte (une seule fois)
   useEffect(() => {
@@ -142,11 +202,11 @@ function MapInner({
     if (!ready || !map) return;
     if (tileRef.current) map.removeLayer(tileRef.current);
     setTilesLoaded(false);
-    const layer = L.tileLayer(TILES[style], {
+    const t = TILES[style];
+    const layer = L.tileLayer(t.url, {
       maxZoom: 19,
-      subdomains: 'abcd',
-      detectRetina: true,
-      attribution: '&copy; OpenStreetMap &copy; CARTO'
+      subdomains: t.subdomains,
+      attribution: t.attribution
     });
     layer.on('load', () => setTilesLoaded(true));
     layer.on('tileerror', () => setStatus('Connexion Internet requise pour la carte'));
@@ -184,7 +244,7 @@ function MapInner({
         popupAnchor: [0, -46]
       });
 
-      const marker = L.marker(p.coords, { icon, riseOnHover: true }).addTo(layer);
+      const marker = L.marker(p.coords, { icon, riseOnHover: true, dgId: p.id }).addTo(layer);
       marker.bindPopup(
         `<div class="dg-popup">
           <strong>${escapeHtml(p.name)}</strong>
@@ -199,9 +259,37 @@ function MapInner({
     });
 
     let cancelled = false;
+    let raf = 0;
+    const movers = []; // { marker, path, speed, mode, startedAt, onTick }
+
+    const tick = (now) => {
+      movers.forEach((m) => {
+        if (!m.path) return;
+        const elapsed = (now - m.startedAt) / 1000;
+        let d;
+        if (m.mode === 'arrive') {
+          d = Math.min(m.path.total, elapsed * m.speed);
+        } else {
+          // va-et-vient sur une partie du trajet : les véhicules "circulent"
+          const span = m.path.total * 0.75;
+          const x = (elapsed * m.speed) % (span * 2);
+          d = x < span ? x : span * 2 - x;
+        }
+        m.marker.setLatLng(pointAt(m.path, d));
+        if (m.onTick) m.onTick(d);
+      });
+      raf = requestAnimationFrame(tick);
+    };
+
+    const markerById = {};
+    layer.eachLayer((mk) => {
+      if (mk.options.dgId) markerById[mk.options.dgId] = mk;
+    });
+
+    // Trajet du professionnel sélectionné vers l'utilisateur (suivi "comme Yassir")
     if (showRoute && selectedProvider?.coords) {
       const target = selectedProvider.coords;
-      routeLayerRef.current = L.polyline([userCoords, target], {
+      routeLayerRef.current = L.polyline([target, userCoords], {
         color: '#00C27A',
         weight: 4,
         opacity: 0.6,
@@ -209,23 +297,71 @@ function MapInner({
         className: 'dg-route-preview'
       }).addTo(map);
 
-      fetch(
-        `https://router.project-osrm.org/route/v1/driving/${userCoords[1]},${userCoords[0]};${target[1]},${target[0]}?overview=full&geometries=geojson`
-      )
-        .then((r) => r.json())
-        .then((data) => {
-          if (cancelled || !mapRef.current || !data.routes?.[0]) return;
+      fetchRoute(target, userCoords)
+        .then((route) => {
+          if (cancelled || !mapRef.current) return;
           if (routeLayerRef.current) mapRef.current.removeLayer(routeLayerRef.current);
-          const group = L.layerGroup([
-            L.geoJSON(data.routes[0].geometry, { style: { color: '#0B3D2C', weight: 9, opacity: 0.35 } }),
-            L.geoJSON(data.routes[0].geometry, { style: { color: '#00C27A', weight: 5, opacity: 1, className: 'dg-route-line' } })
+          const done = L.polyline([route.points[0]], { color: '#8A95A5', weight: 5, opacity: 0.6 });
+          routeLayerRef.current = L.layerGroup([
+            L.polyline(route.points, { color: '#0B3D2C', weight: 9, opacity: 0.3 }),
+            L.polyline(route.points, { color: '#00C27A', weight: 5, opacity: 1, className: 'dg-route-line' }),
+            done
           ]).addTo(mapRef.current);
-          routeLayerRef.current = group;
-          const r = data.routes[0];
-          setStatus(`Itinéraire · ${(r.distance / 1000).toFixed(1)} km · ${Math.round(r.duration / 60)} min`);
+
+          const path = buildPath(route.points);
+          const marker = markerById[selectedProvider.id];
+          if (!marker) return;
+          // Démo : le trajet complet est parcouru en ~90 s
+          const speed = path.total / 90;
+          const realSpeed = route.distance / Math.max(route.duration, 1);
+          let lastStatus = 0;
+          movers.push({
+            marker,
+            path,
+            speed,
+            mode: 'arrive',
+            startedAt: performance.now(),
+            onTick: (d) => {
+              const now = performance.now();
+              if (now - lastStatus < 500) return;
+              lastStatus = now;
+              const left = Math.max(0, path.total - d);
+              const idx = path.cum.findIndex((c) => c >= d);
+              done.setLatLngs(path.points.slice(0, Math.max(1, idx)));
+              if (left < 30) setStatus(`${selectedProvider.name.split(' ')[0]} est arrivé`);
+              else
+                setStatus(
+                  `En route · ${(left / 1000).toFixed(1)} km · ${Math.max(1, Math.round(left / realSpeed / 60))} min`
+                );
+            }
+          });
         })
-        .catch(() => {});
+        .catch(() => setStatus('Itinéraire indisponible (connexion)'));
     }
+
+    // Les autres véhicules circulent autour de l'utilisateur
+    if (live) {
+      list.slice(0, 8).forEach((p, i) => {
+        if (!p.coords || (showRoute && selectedProvider?.id === p.id)) return;
+        const marker = markerById[p.id];
+        if (!marker) return;
+        fetchRoute(p.coords, userCoords)
+          .then((route) => {
+            if (cancelled) return;
+            const path = buildPath(route.points);
+            movers.push({
+              marker,
+              path,
+              speed: 22 + (i % 4) * 6, // m/s (accéléré pour la démo)
+              mode: 'roam',
+              startedAt: performance.now() - i * 4000
+            });
+          })
+          .catch(() => {});
+      });
+    }
+
+    raf = requestAnimationFrame(tick);
 
     // Cadrage : animé seulement si la carte a une vraie taille à l'écran
     // (sinon Leaflet calcule des coordonnées NaN et plante).
@@ -251,8 +387,11 @@ function MapInner({
 
     return () => {
       cancelled = true;
+      cancelAnimationFrame(raf);
     };
-  }, [ready, providers, selectedProvider, showRoute, userCoords]);
+    // userCoordsKey évite de tout relancer à chaque petite variation GPS
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, providers, selectedProvider, showRoute, userCoordsKey, live]);
 
   const handleRecenter = () => {
     if (!navigator.geolocation) {
