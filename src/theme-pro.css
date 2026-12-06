@@ -684,3 +684,112 @@ button.home-search { width: 100%; text-align: left; font: inherit; color: var(--
   .onboard-copy p { margin-left: auto; margin-right: auto; }
 }
 .onboard-copy .dots { margin: 0 0 22px; }
+
+/* Accueil : carte GPS alignée sur la largeur des cartes Dépanneur / Mécanicien */
+.home-bottom-map { max-width: 880px; margin-left: auto; margin-right: auto; width: 100%; }
+
+/* Pro en intervention : actions désactivées */
+.btn:disabled, .mini-action-btn:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+  box-shadow: none !important;
+  filter: grayscale(0.4);
+}
+.mini-action-btn.accent:disabled:hover { background: var(--accent-soft) !important; color: var(--accent) !important; }
+.busy-banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(245, 181, 68, 0.12);
+  border: 1px solid rgba(245, 181, 68, 0.35);
+  color: var(--warn);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.busy-banner svg { flex: none; margin-top: 2px; }
+
+/* Demande de panne : plus d'espace entre les blocs */
+.request-page .desktop-two-col { gap: 28px; }
+.request-page .desktop-two-col > div { display: flex; flex-direction: column; gap: 20px; }
+.request-page .desktop-two-col > div > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+.request-page .selected-pro-banner { margin-bottom: 4px !important; }
+.request-page .problem-list { gap: 10px; }
+
+.auth-signup-line { margin-top: 18px; }
+
+/* Barre de recherche de position du conducteur */
+.loc-picker { position: relative; z-index: 30; margin: 0 0 12px; }
+.loc-picker-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.loc-picker-bar.is-open { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.loc-picker-pin { color: var(--accent); flex: none; }
+.loc-picker-field { flex: 1; min-width: 0; display: grid; }
+.loc-picker-field small { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.loc-picker-field input {
+  border: 0 !important;
+  outline: none;
+  background: transparent !important;
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 2px 0;
+  min-width: 0;
+}
+.loc-picker-field input::placeholder { color: var(--text); opacity: 0.9; }
+.loc-picker-search { color: var(--text-3); flex: none; }
+.loc-spin { color: var(--accent); animation: dg-spin 0.9s linear infinite; flex: none; }
+@keyframes dg-spin { to { transform: rotate(360deg); } }
+.loc-clear {
+  width: 30px; height: 30px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text-2);
+}
+.loc-picker-menu {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px);
+  max-height: 320px; overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: var(--shadow-2);
+  animation: dg-menu 0.2s var(--ease) both;
+}
+.loc-item {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 10px 10px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left;
+}
+.loc-item:hover { background: var(--surface-2); }
+.loc-item svg { color: var(--text-3); flex: none; }
+.loc-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loc-gps { color: var(--accent); font-weight: 700; }
+.loc-gps svg { color: var(--accent); }
+.loc-section { padding: 8px 10px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.loc-empty { padding: 12px 10px; color: var(--text-2); font-size: 13.5px; }
+.loc-error { color: var(--warn); font-size: 13px; margin: 6px 2px 0; }
+
+/* Inscription pro / ajout admin */
+.field-select {
+  width: 100%; height: 48px; border-radius: 12px; padding: 0 12px;
+  background: var(--surface) !important; border: 1px solid var(--line); color: var(--text);
+  font: inherit; font-size: 14px;
+}
+.field-hint { display: block; margin-top: 6px; color: var(--text-3); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.admin-emp-toolbar { display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap; margin-bottom: 14px; }
+.admin-emp-toolbar .search-input { flex: 1 1 280px; margin: 0 !important; }
+.admin-emp-toolbar .btn { width: auto; padding: 0 18px; flex: none; }
+.admin-add-form { max-width: 560px; }
+.admin-add-form .role-pills { margin-bottom: 12px; }

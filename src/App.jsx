@@ -5,7 +5,7 @@ import {
   Plus, Search, Send, Settings, ShieldCheck, Star, Truck, UserRound, Wrench,
   X, CarFront, CalendarDays, ClipboardList, Heart, LogOut,
   CircleHelp, CreditCard, Mic, Volume2, Lock, Unlock, Users, BarChart3,
-  Eye, EyeOff, Share2, Trash2, KeyRound, Moon, Sun
+  Eye, EyeOff, Share2, Trash2, KeyRound, Moon, Sun, AlertCircle, MapPin
 } from 'lucide-react';
 import InteractiveMap from './components/InteractiveMap.jsx';
 import imgSuiviAlger from './assets/images/suivi-alger-centre.webp';
@@ -21,6 +21,8 @@ import {
 } from './data/mockData.js';
 import logoAsset from './assets/images/logo-depanne-go-t.webp';
 import { PORTRAITS, SCENES } from './data/photos.js';
+import { ALGIERS_PLACES } from './data/algiersPlaces.js';
+import LocationPicker from './components/LocationPicker.jsx';
 
 
 // La liste publique des dépanneurs est limitée à la wilaya d'Alger.
@@ -150,8 +152,14 @@ function ProviderCard({ item, onClick, onCall, onChat, isFavorite, onToggleFav }
             </button>
           )}
           {onCall && (
-            <button type="button" className="mini-action-btn accent" onClick={() => onCall(item)}>
-              <Phone size={13} /> Appeler
+            <button
+              type="button"
+              className="mini-action-btn accent"
+              onClick={() => onCall(item)}
+              disabled={item.available === false}
+              title={item.available === false ? 'En intervention : indisponible pour le moment' : undefined}
+            >
+              <Phone size={13} /> {item.available === false ? 'Indisponible' : 'Appeler'}
             </button>
           )}
           {onToggleFav && (
@@ -167,6 +175,60 @@ function ProviderCard({ item, onClick, onCall, onChat, isFavorite, onToggleFav }
         </div>
       )}
     </div>
+  );
+}
+
+function AdminAddPro({ onCreate, onCancel }) {
+  const [data, setData] = useState({ name: '', role: 'Dépanneur', phone: '', email: '', commune: 'Alger Centre' });
+  const [error, setError] = useState('');
+  const set = (k) => (e) => setData((v) => ({ ...v, [k]: e.target.value }));
+  return (
+    <form
+      className="auth-card admin-add-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!data.name.trim() || !data.phone.trim()) {
+          setError('Le nom et le téléphone sont obligatoires.');
+          return;
+        }
+        onCreate(data);
+      }}
+    >
+      <div className="role-pills">
+        {['Dépanneur', 'Mécanicien'].map((r) => (
+          <button
+            type="button"
+            key={r}
+            className={data.role === r ? 'selected' : ''}
+            onClick={() => setData((v) => ({ ...v, role: r }))}
+          >
+            {r}
+          </button>
+        ))}
+      </div>
+      <Field label="NOM COMPLET" placeholder="Ex: Karim Haddad" value={data.name} onChange={set('name')} />
+      <Field label="TÉLÉPHONE" placeholder="+213 5X XX XX XX XX" value={data.phone} onChange={set('phone')} />
+      <Field label="ADRESSE EMAIL" placeholder="karim@depannego.dz" type="email" value={data.email} onChange={set('email')} />
+      <label className="field">
+        <span>COMMUNE D’INTERVENTION (ALGER)</span>
+        <select className="field-select" value={data.commune} onChange={set('commune')}>
+          {ALGIERS_PLACES.map((pl) => (
+            <option key={pl.name} value={pl.name}>
+              {pl.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error && <p className="loc-error">{error}</p>}
+      <div className="admin-actions">
+        <Primary type="submit">
+          Ajouter le {data.role.toLowerCase()} <ArrowRight size={17} />
+        </Primary>
+        <Primary outline onClick={onCancel}>
+          Annuler
+        </Primary>
+      </div>
+    </form>
   );
 }
 
@@ -204,12 +266,28 @@ export default function App() {
     email: '',
     password: '',
     phone: '+213 55 50 00 00 00',
+    commune: 'Alger Centre',
     acceptedTerms: true
   });
 
   const [search, setSearch] = useState('');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [depanneurRouteMetrics, setDepanneurRouteMetrics] = useState({});
+  // Position choisie par le conducteur (barre de recherche) — null = GPS / Alger Centre par défaut
+  const [driverLocation, setDriverLocation] = useState(saved.driverLocation || null);
+  const driverCenter = driverLocation?.coords || null;
+  const driverLabel = driverLocation?.name || '';
+  // Professionnels inscrits depuis l'application (inscription ou ajout par l'admin)
+  const [customPros, setCustomPros] = useState(saved.customPros || []);
+  const allDepanneurs = useMemo(
+    () => [...DEPANNAGE_PROVIDERS, ...customPros.filter((p) => p.type === 'depanneur')],
+    [customPros]
+  );
+  const allMechanics = useMemo(
+    () => [...MECHANIC_PROVIDERS, ...customPros.filter((p) => p.type === 'mecanicien')],
+    [customPros]
+  );
+  const allProviders = useMemo(() => [...allDepanneurs, ...allMechanics], [allDepanneurs, allMechanics]);
   const [selectedProvider, setSelectedProvider] = useState(DEPANNAGE_PROVIDERS.find((p) => p.id === 'dep-2') || DEPANNAGE_PROVIDERS[0]);
   const [favorites, setFavorites] = useState(saved.favorites || ['dep-1', 'mec-1']);
 
@@ -289,13 +367,15 @@ export default function App() {
           messages,
           workerRequests,
           employees,
-          adminProfile
+          adminProfile,
+          driverLocation,
+          customPros
         })
       );
     } catch {
       // ignore storage quota
     }
-  }, [role, userProfile, favorites, historyList, messages, workerRequests, employees, adminProfile]);
+  }, [role, userProfile, favorites, historyList, messages, workerRequests, employees, adminProfile, driverLocation, customPros]);
 
   useEffect(() => {
     if (screen === 'splash') {
@@ -363,52 +443,58 @@ export default function App() {
   // En cas de refus GPS ou d'indisponibilité du service de routage, les ETA de
   // démonstration restent affichés, mais le tri reste cohérent avec ces ETA.
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) return undefined;
     let cancelled = false;
 
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const origin = [position.coords.latitude, position.coords.longitude];
-        const providersInAlgiers = DEPANNAGE_PROVIDERS.filter(isAlgiersProvider);
-        const entries = await Promise.all(
-          providersInAlgiers.map(async (provider) => {
-            if (!provider.coords) return null;
-            try {
-              const [fromLat, fromLng] = origin;
-              const [toLat, toLng] = provider.coords;
-              const response = await fetch(
-                `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=false`
-              );
-              if (!response.ok) throw new Error('Routing indisponible');
-              const data = await response.json();
-              const route = data.routes?.[0];
-              if (!route) return null;
-              return [provider.id, {
-                durationSeconds: route.duration,
-                distanceMeters: route.distance
-              }];
-            } catch {
-              return null;
-            }
-          })
-        );
-        if (!cancelled) {
-          setDepanneurRouteMetrics(Object.fromEntries(entries.filter(Boolean)));
-        }
-      },
-      () => {
-        // GPS refusé : conservation des temps de démonstration.
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
-    );
+    const computeFrom = async (origin) => {
+      const providersInAlgiers = allDepanneurs.filter(isAlgiersProvider);
+      const entries = await Promise.all(
+        providersInAlgiers.map(async (provider) => {
+          if (!provider.coords) return null;
+          try {
+            const [fromLat, fromLng] = origin;
+            const [toLat, toLng] = provider.coords;
+            const response = await fetch(
+              `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=false`
+            );
+            if (!response.ok) throw new Error('Routing indisponible');
+            const data = await response.json();
+            const route = data.routes?.[0];
+            if (!route) return null;
+            return [provider.id, {
+              durationSeconds: route.duration,
+              distanceMeters: route.distance
+            }];
+          } catch {
+            return null;
+          }
+        })
+      );
+      if (!cancelled) {
+        setDepanneurRouteMetrics(Object.fromEntries(entries.filter(Boolean)));
+      }
+    };
+
+    if (driverCenter) {
+      // Position choisie dans la barre de recherche : elle a priorité sur le GPS
+      computeFrom(driverCenter);
+    } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => computeFrom([position.coords.latitude, position.coords.longitude]),
+        () => {
+          // GPS refusé : conservation des temps de démonstration.
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+      );
+    }
 
     return () => {
       cancelled = true;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driverLocation, allDepanneurs]);
 
   const filteredDepanneurs = useMemo(() => {
-    return DEPANNAGE_PROVIDERS
+    return allDepanneurs
       .filter(isAlgiersProvider)
       .map((provider) => {
         const route = depanneurRouteMetrics[provider.id];
@@ -427,17 +513,81 @@ export default function App() {
         return matchText && matchAvail;
       })
       .sort((a, b) => a.routeDurationSeconds - b.routeDurationSeconds);
-  }, [search, onlyAvailable, depanneurRouteMetrics]);
+  }, [search, onlyAvailable, depanneurRouteMetrics, allDepanneurs]);
 
   const filteredMechanics = useMemo(
     () =>
-      MECHANIC_PROVIDERS.filter((p) => {
+      allMechanics.filter((p) => {
         const matchText = `${p.name} ${p.job} ${p.city}`.toLowerCase().includes(search.toLowerCase());
         const matchAvail = onlyAvailable ? p.available : true;
         return matchText && matchAvail;
       }),
-    [search, onlyAvailable]
+    [search, onlyAvailable, allMechanics]
   );
+
+  // Crée un dépanneur / mécanicien visible côté conducteur (liste + carte) et côté admin (employés).
+  // Sans serveur, il est enregistré dans le navigateur (localStorage).
+  const createPro = ({ name, roleLabel, phone, email, commune }) => {
+    const isMeca = roleLabel === 'Mécanicien';
+    const place = ALGIERS_PLACES.find((pl) => pl.name === commune) || ALGIERS_PLACES[0];
+    const id = `pro-${Date.now()}`;
+    const initials = name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase();
+    const cleanPhone = (phone || '').replace(/\s+/g, '');
+    const provider = {
+      id,
+      type: isMeca ? 'mecanicien' : 'depanneur',
+      name: name.trim(),
+      job: isMeca ? 'Mécanicien · Nouveau sur Dépanne Go' : 'Dépanneur · Nouveau sur Dépanne Go',
+      vehicle: isMeca ? 'Atelier mobile' : 'Dépanneuse plateau',
+      license: isMeca ? 'CERTIF: en cours' : 'LICENSE: en cours',
+      city: `${place.name}, Alger`,
+      address: `${place.name}, Alger`,
+      distance: '—',
+      eta: '15 min',
+      rating: '5.0',
+      reviewsCount: 0,
+      price: isMeca ? '1 200 DA' : '1 500 DA',
+      phone: cleanPhone || '+213000000000',
+      phoneDisplay: phone || 'Non renseigné',
+      available: true,
+      initials: initials || 'DG',
+      photo: null,
+      // léger décalage pour ne pas superposer deux pros de la même commune
+      coords: [place.coords[0] + (Math.random() - 0.5) * 0.008, place.coords[1] + (Math.random() - 0.5) * 0.008],
+      services: isMeca
+        ? ['Diagnostic', 'Batterie', 'Réparation sur place']
+        : ['Remorquage', 'Dépannage batterie', 'Assistance 24h/24'],
+      bio: `Professionnel inscrit sur Dépanne Go, basé à ${place.name}.`,
+      isNew: true
+    };
+    setCustomPros((list) => [...list, provider]);
+    setEmployees((list) => [
+      ...list,
+      {
+        id: `emp-${id}`,
+        providerId: id,
+        name: provider.name,
+        role: roleLabel,
+        email: email || '',
+        phone: phone || '',
+        photo: null,
+        initials: provider.initials,
+        status: 'Actif',
+        weeklyHours: '0 hrs',
+        annualHours: '0 hrs',
+        rating: '5.0',
+        interventions: 0,
+        schedule: []
+      }
+    ]);
+    return provider;
+  };
 
   const navigateByRole = (targetRole) => {
     if (targetRole === 'Administrateur') {
@@ -491,6 +641,15 @@ export default function App() {
       return;
     }
     const cleanFullName = form.name.trim();
+    if (role === 'Dépanneur' || role === 'Mécanicien') {
+      createPro({
+        name: cleanFullName,
+        roleLabel: role,
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        commune: form.commune || ALGIERS_PLACES[0].name
+      });
+    }
     setUserProfile((prev) => ({
       ...prev,
       name: cleanFullName,
@@ -523,8 +682,8 @@ export default function App() {
         initials: userInitials,
         vehicle: userProfile.vehicle,
         issue: 'Demande de dépannage immédiat (Live Tracking)',
-        location: 'Position GPS partagée',
-        coords: [36.758, 3.472],
+        location: driverLabel || 'Alger Centre (position par défaut)',
+        coords: driverCenter || [36.7538, 3.0588],
         price: selectedProvider.price,
         status: 'accepted',
         time: 'À l’instant'
@@ -558,8 +717,8 @@ export default function App() {
         initials: userInitials,
         vehicle: vehicleInput,
         issue: `${problem} — ${issueDescription}`,
-        location: 'Boumerdès centre / Position GPS',
-        coords: [36.758, 3.472],
+        location: driverLabel || 'Alger Centre (position par défaut)',
+        coords: driverCenter || [36.7538, 3.0588],
         price: selectedProvider.price,
         status: 'pending',
         time: 'À l’instant'
@@ -753,7 +912,18 @@ export default function App() {
         <div className="onboard-grid">
           <div className={`onboard-art ${currentSlide.mode === 'map' ? 'map' : ''}`}>
             {currentSlide.mode === 'map' ? (
-              <img className="onboard-map-img" src={imgSuiviAlger} alt="Suivi en temps réel sur la carte d'Alger" />
+              <img
+                  className="onboard-map-img"
+                  src={SCENES.gpsPhone}
+                  alt="Suivi en temps réel sur smartphone"
+                  onError={(e) => {
+                    // sans Internet : on affiche la carte d'Alger enregistrée dans le projet
+                    if (!e.currentTarget.dataset.fallback) {
+                      e.currentTarget.dataset.fallback = '1';
+                      e.currentTarget.src = imgSuiviAlger;
+                    }
+                  }}
+                />
             ) : (
               <div className="mechanic-illustration has-photo">
                 <Photo
@@ -808,7 +978,7 @@ export default function App() {
         {renderHeader('Connexion', 'onboarding')}
         <div className="page auth-page">
           <div className="auth-side">
-            <Photo className="auth-side-photo" src={SCENES.towOperator} />
+            <Photo className="auth-side-photo" src={SCENES.towLogin} />
             <div className="auth-side-copy">
               <b>Assistance routière 24h/24</b>
               <span>Dépanneurs et mécaniciens vérifiés, suivis en temps réel sur la carte.</span>
@@ -862,16 +1032,7 @@ export default function App() {
               </Primary>
             </form>
 
-            <div className="separator">CONNECTER VIA</div>
-            <div className="social-row">
-              <button type="button" onClick={() => handleSocialLogin('Google')}>
-                Google
-              </button>
-              <button type="button" onClick={() => handleSocialLogin('Apple')}>
-                Apple
-              </button>
-            </div>
-            <p className="center muted">
+            <p className="center muted auth-signup-line">
               Vous découvrez Dépanne Go ?{' '}
               <button type="button" className="text-link" onClick={() => go('signup')}>
                 Créer un compte
@@ -890,7 +1051,7 @@ export default function App() {
         {renderHeader('Inscription', 'login')}
         <div className="page auth-page">
           <div className="auth-side">
-            <Photo className="auth-side-photo" src={SCENES.towOperator} />
+            <Photo className="auth-side-photo" src={SCENES.towLogin} />
             <div className="auth-side-copy">
               <b>Assistance routière 24h/24</b>
               <span>Dépanneurs et mécaniciens vérifiés, suivis en temps réel sur la carte.</span>
@@ -941,6 +1102,21 @@ export default function App() {
                 value={form.password}
                 onChange={updateForm('password')}
               />
+              {(role === 'Dépanneur' || role === 'Mécanicien') && (
+                <label className="field">
+                  <span>COMMUNE D’INTERVENTION (ALGER)</span>
+                  <select className="field-select" value={form.commune} onChange={updateForm('commune')}>
+                    {ALGIERS_PLACES.map((pl) => (
+                      <option key={pl.name} value={pl.name}>
+                        {pl.name}
+                      </option>
+                    ))}
+                  </select>
+                  <small className="field-hint">
+                    Votre profil apparaîtra dans la liste des {role === 'Mécanicien' ? 'mécaniciens' : 'dépanneurs'} et sur la carte.
+                  </small>
+                </label>
+              )}
               <label className="terms-check">
                 <input
                   type="checkbox"
@@ -1068,8 +1244,9 @@ export default function App() {
                 Plein écran
               </button>
             </div>
-            {/* Accueil : uniquement la position du conducteur */}
-            <InteractiveMap userOnly />
+            {/* Accueil : uniquement la position du conducteur, choisie dans la barre de recherche */}
+            <LocationPicker value={driverLocation} onChange={setDriverLocation} />
+            <InteractiveMap userOnly customCenter={driverCenter} customLabel={driverLabel} />
           </div>
         </div>
       </>
@@ -1087,10 +1264,12 @@ export default function App() {
           <div className="section-heading" style={{ marginTop: 0 }}>
             <h1>Suivi GPS en temps réel</h1>
           </div>
+          <LocationPicker value={driverLocation} onChange={setDriverLocation} />
           <div className="gps-only-container">
             <InteractiveMap
+              customCenter={driverCenter} customLabel={driverLabel}
               tall
-              providers={ALL_PROVIDERS.filter((p) => p.type !== 'depanneur' || isAlgiersProvider(p))}
+              providers={allProviders.filter((p) => p.type !== 'depanneur' || isAlgiersProvider(p))}
               selectedProvider={selectedProvider}
               showRoute
               onSelectProvider={(p) => {
@@ -1161,7 +1340,9 @@ export default function App() {
               <div className="section-heading">
                 <h2>Localisation en direct</h2>
               </div>
+              <LocationPicker value={driverLocation} onChange={setDriverLocation} />
               <InteractiveMap
+                customCenter={driverCenter} customLabel={driverLabel}
                 tall
                 providers={filteredDepanneurs}
                 selectedProvider={selectedProvider}
@@ -1241,12 +1422,22 @@ export default function App() {
               </div>
 
               <div className="action-buttons-stack">
-                <Primary onClick={() => go('provider-call')}>
+                {selectedProvider.available === false && (
+                  <div className="busy-banner">
+                    <AlertCircle size={16} />
+                    <span>
+                      {selectedProvider.name} est déjà en intervention. L’appel et la demande seront de nouveau
+                      possibles dès qu’il sera disponible.
+                    </span>
+                  </div>
+                )}
+                <Primary onClick={() => go('provider-call')} disabled={selectedProvider.available === false}>
                   <Phone size={17} /> Appeler ({selectedProvider.phoneDisplay})
                 </Primary>
                 {(isDepanneur || mechanicAllowsRequest) && (
                   <Primary
                     outline
+                    disabled={selectedProvider.available === false}
                     onClick={() =>
                       isDepanneur ? handleDepanneurDirectIntervention() : go('request')
                     }
@@ -1263,7 +1454,7 @@ export default function App() {
             <div>
               <h2 className="subheading">Position de {selectedProvider.name}</h2>
               <p className="muted">{selectedProvider.address}</p>
-              <InteractiveMap tall selectedProvider={selectedProvider} showRoute />
+              <InteractiveMap tall selectedProvider={selectedProvider} showRoute customCenter={driverCenter} customLabel={driverLabel} />
             </div>
           </div>
         </div>
@@ -1287,7 +1478,7 @@ export default function App() {
             </div>
 
             <div className="live-tracking-map">
-              <InteractiveMap tall selectedProvider={selectedProvider} showRoute />
+              <InteractiveMap tall selectedProvider={selectedProvider} showRoute customCenter={driverCenter} customLabel={driverLabel} />
             </div>
 
             <div className="glass-eta-card">
@@ -1488,7 +1679,9 @@ export default function App() {
           <div className="desktop-two-col">
             <div>
               <h2 className="subheading">Carte interactive des mécaniciens</h2>
+              <LocationPicker value={driverLocation} onChange={setDriverLocation} />
               <InteractiveMap
+                customCenter={driverCenter} customLabel={driverLabel}
                 tall
                 providers={filteredMechanics}
                 selectedProvider={selectedProvider}
@@ -1564,7 +1757,7 @@ export default function App() {
     body = (
       <>
         {renderHeader('Demande de panne', 'provider-detail')}
-        <div className="page">
+        <div className="page request-page">
           <div className="eyebrow">DEMANDE D’INTERVENTION</div>
           <h1>Décrivez votre situation</h1>
 
@@ -1617,7 +1810,8 @@ export default function App() {
 
             <div>
               <h2 className="subheading">Ma position GPS sera partagée</h2>
-              <InteractiveMap tall selectedProvider={selectedProvider} />
+              <LocationPicker value={driverLocation} onChange={setDriverLocation} />
+              <InteractiveMap tall selectedProvider={selectedProvider} customCenter={driverCenter} customLabel={driverLabel} />
               <Primary onClick={handleSendRequest}>
                 Envoyer la demande <ArrowRight size={17} />
               </Primary>
@@ -2015,7 +2209,7 @@ export default function App() {
       </>
     );
   } else if (screen === 'favorites') {
-    const favItems = ALL_PROVIDERS.filter((p) => favorites.includes(p.id) && (p.type !== 'depanneur' || isAlgiersProvider(p)));
+    const favItems = allProviders.filter((p) => favorites.includes(p.id) && (p.type !== 'depanneur' || isAlgiersProvider(p)));
     body = (
       <>
         {renderHeader('Mes favoris', 'home')}
@@ -2441,13 +2635,18 @@ export default function App() {
           <div className="eyebrow">GESTION DÉPANNEURS & MÉCANICIENS</div>
           <h1>{screen === 'admin-search' ? 'Recherche' : 'Tous les employés'}</h1>
 
-          <div className="search-input">
-            <Search size={17} />
-            <input
-              placeholder="Rechercher Rafik diagnostic, Zineddine, Fares..."
-              value={employeeSearch}
-              onChange={(e) => setEmployeeSearch(e.target.value)}
-            />
+          <div className="admin-emp-toolbar">
+            <div className="search-input">
+              <Search size={17} />
+              <input
+                placeholder="Rechercher Rafik diagnostic, Zineddine, Fares..."
+                value={employeeSearch}
+                onChange={(e) => setEmployeeSearch(e.target.value)}
+              />
+            </div>
+            <Primary onClick={() => go('admin-employee-add')}>
+              <Plus size={17} /> Ajouter un dépanneur / mécanicien
+            </Primary>
           </div>
 
           <div className="cards-grid-responsive">
@@ -2583,6 +2782,27 @@ export default function App() {
         </div>
       </>
     );
+  } else if (screen === 'admin-employee-add') {
+    body = (
+      <>
+        {renderHeader('Nouveau professionnel', 'admin-employees')}
+        <div className="page">
+          <div className="eyebrow">GESTION DÉPANNEURS & MÉCANICIENS</div>
+          <h1>Ajouter un professionnel</h1>
+          <p className="muted">
+            Il apparaîtra tout de suite dans la liste des employés, et côté conducteur dans la liste et sur la carte.
+          </p>
+          <AdminAddPro
+            onCancel={() => go('admin-employees')}
+            onCreate={(d) => {
+              const pro = createPro({ name: d.name, roleLabel: d.role, phone: d.phone, email: d.email, commune: d.commune });
+              notify(`${pro.name} ajouté (${d.role} · ${d.commune})`);
+              go('admin-employees');
+            }}
+          />
+        </div>
+      </>
+    );
   } else if (screen === 'admin-employee-edit') {
     body = (
       <>
@@ -2631,6 +2851,9 @@ export default function App() {
                   }
                   const remaining = employees.filter((e) => e.id !== selectedEmployee.id);
                   setEmployees(remaining);
+                  if (selectedEmployee.providerId) {
+                    setCustomPros((list) => list.filter((p) => p.id !== selectedEmployee.providerId));
+                  }
                   setSelectedEmployeeId(remaining[0].id);
                   notify('Compte employé supprimé');
                   go('admin-employees');

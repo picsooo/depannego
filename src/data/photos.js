@@ -32,8 +32,13 @@ const unsplash = (id, w = 1400) =>
 export const SCENES = {
   // dépanneuse jaune + dépanneur en tenue (onboarding, connexion, espace pro)
   towOperator: unsplash('photo-1738101996177-13110d20a973'),
-  // voiture chargée sur un plateau (cartes « Dépanneur », profil)
-  towTruck: unsplash('photo-1686966933735-305bd8fe0a77'),
-  mechanic: unsplash('photo-1771340012319-0b4fca008b54'),
+  // dépanneuse plateau blanche (carte « Dépanneur » de l'accueil, profil)
+  towTruck: unsplash('photo-1742069029207-0aacf8fa4401'),
+  // dépanneuse qui transporte des voitures (pages Connexion / Inscription)
+  towLogin: unsplash('photo-1761917904658-2a9ecb84a169'),
+  // téléphone avec le GPS sur le tableau de bord (onboarding « Suivi en temps réel »)
+  gpsPhone: unsplash('photo-1619741982598-7cb8a7959476'),
+  // mécanicien sous le capot (carte « Mécanicien » de l'accueil)
+  mechanic: unsplash('photo-1625047509248-ec889cbff17f'),
   workshop: unsplash('photo-1727893119356-1702fe921cf9')
 };

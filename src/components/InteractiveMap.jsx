@@ -203,6 +203,26 @@ function MapInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 1 bis) Position choisie par le conducteur (barre de recherche) : on déplace le point bleu
+  const centerKey = customCenter ? customCenter.join(',') : '';
+  const hadCenterRef = useRef(Boolean(customCenter));
+  useEffect(() => {
+    if (!ready) return;
+    if (customCenter) {
+      hadCenterRef.current = true;
+      setUserCoords(customCenter);
+      userMarkerRef.current?.setLatLng(customCenter);
+      userMarkerRef.current?.setPopupContent(`<b>${escapeHtml(customLabel || 'Votre position')}</b>`);
+      if (customLabel) setStatus(`Position : ${customLabel}`);
+    } else if (hadCenterRef.current) {
+      hadCenterRef.current = false;
+      setUserCoords(DEFAULT_CENTER);
+      userMarkerRef.current?.setLatLng(DEFAULT_CENTER);
+      setStatus('Position par défaut · Alger Centre');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, centerKey, customLabel]);
+
   // 2) Fond de carte (clair / sombre)
   useEffect(() => {
     const map = mapRef.current;
