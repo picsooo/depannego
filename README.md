@@ -38,6 +38,14 @@ npm run dev
 - **Carte GPS corrigée** : Leaflet est maintenant installé via npm (plus de dépendance à unpkg), les marqueurs s'affichent dès l'ouverture (bug corrigé), fond de carte clair et net (bouton pour passer en sombre), marqueurs avec photo du professionnel, itinéraire animé.
 - **Animations** : transition entre les pages, apparition des cartes en cascade, survols, chargement des images et de la carte en fondu. Désactivées automatiquement si l'utilisateur a choisi « réduire les animations ».
 
+## Nouveautés V17
+
+- **Position du conducteur** : barre de recherche « Ma position » (communes d'Alger + adresses précises via OpenStreetMap, ou GPS). Elle déplace le point bleu sur toutes les cartes, sert au calcul des temps de trajet et est envoyée avec la demande.
+- **Ajout de professionnels** : un dépanneur / mécanicien créé à l'inscription ou par l'admin (« Ajouter un dépanneur / mécanicien ») apparaît dans la liste, sur la carte et dans les employés. Sans serveur, il est enregistré dans le navigateur (localStorage).
+- **Pros en intervention** : « Appeler » et « Demander une intervention » sont désactivés.
+- Bouton Google / Apple retiré (connexion par e-mail + « Créer un compte »).
+- Nouvelles photos (accueil, suivi en temps réel, connexion), carte de l'accueil alignée sur les cartes de services, page « Demande de panne » plus aérée.
+
 ## Nouveautés V16
 
 - **Carte OpenStreetMap + Leaflet** centrée sur Alger, avec des **véhicules qui roulent sur les vraies routes** (itinéraires calculés par OSRM), comme dans une appli de VTC.
