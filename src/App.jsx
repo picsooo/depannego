@@ -22,6 +22,20 @@ import {
 import logoAsset from './assets/images/logo-depanne-go-t.webp';
 import { PORTRAITS, SCENES } from './data/photos.js';
 
+
+// La liste publique des dépanneurs est limitée à la wilaya d'Alger.
+// Rouiba est incluse (commune de la wilaya d'Alger), Boumerdès est exclue.
+const isAlgiersProvider = (provider) => {
+  const location = `${provider.city || ''} ${provider.address || ''}`.toLowerCase();
+  if (/boumerd[eè]s/.test(location)) return false;
+  return /alger|rouiba|r[eé]gha[iï]a|dar el be[iï]da|bab ezzouar|hydra|kouba|bordj el kiffan|el harrach/.test(location);
+};
+
+const etaToSeconds = (eta = '') => {
+  const minutes = Number.parseInt(String(eta), 10);
+  return Number.isFinite(minutes) ? minutes * 60 : Number.POSITIVE_INFINITY;
+};
+
 function Logo() {
   return <img className="brand-logo" src={logoAsset} alt="Dépanne Go" />;
 }
@@ -195,7 +209,8 @@ export default function App() {
 
   const [search, setSearch] = useState('');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
-  const [selectedProvider, setSelectedProvider] = useState(DEPANNAGE_PROVIDERS[0]);
+  const [depanneurRouteMetrics, setDepanneurRouteMetrics] = useState({});
+  const [selectedProvider, setSelectedProvider] = useState(DEPANNAGE_PROVIDERS.find((p) => p.id === 'dep-2') || DEPANNAGE_PROVIDERS[0]);
   const [favorites, setFavorites] = useState(saved.favorites || ['dep-1', 'mec-1']);
 
   const [problem, setProblem] = useState('Batterie');
@@ -344,15 +359,75 @@ export default function App() {
     });
   };
 
-  const filteredDepanneurs = useMemo(
-    () =>
-      DEPANNAGE_PROVIDERS.filter((p) => {
-        const matchText = `${p.name} ${p.job} ${p.city}`.toLowerCase().includes(search.toLowerCase());
-        const matchAvail = onlyAvailable ? p.available : true;
+  // Calcule les vraies durées routières depuis la position GPS du conducteur.
+  // En cas de refus GPS ou d'indisponibilité du service de routage, les ETA de
+  // démonstration restent affichés, mais le tri reste cohérent avec ces ETA.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return undefined;
+    let cancelled = false;
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const origin = [position.coords.latitude, position.coords.longitude];
+        const providersInAlgiers = DEPANNAGE_PROVIDERS.filter(isAlgiersProvider);
+        const entries = await Promise.all(
+          providersInAlgiers.map(async (provider) => {
+            if (!provider.coords) return null;
+            try {
+              const [fromLat, fromLng] = origin;
+              const [toLat, toLng] = provider.coords;
+              const response = await fetch(
+                `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=false`
+              );
+              if (!response.ok) throw new Error('Routing indisponible');
+              const data = await response.json();
+              const route = data.routes?.[0];
+              if (!route) return null;
+              return [provider.id, {
+                durationSeconds: route.duration,
+                distanceMeters: route.distance
+              }];
+            } catch {
+              return null;
+            }
+          })
+        );
+        if (!cancelled) {
+          setDepanneurRouteMetrics(Object.fromEntries(entries.filter(Boolean)));
+        }
+      },
+      () => {
+        // GPS refusé : conservation des temps de démonstration.
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredDepanneurs = useMemo(() => {
+    return DEPANNAGE_PROVIDERS
+      .filter(isAlgiersProvider)
+      .map((provider) => {
+        const route = depanneurRouteMetrics[provider.id];
+        return route
+          ? {
+              ...provider,
+              eta: `${Math.max(1, Math.ceil(route.durationSeconds / 60))} min`,
+              distance: `${(route.distanceMeters / 1000).toFixed(1).replace('.', ',')} km`,
+              routeDurationSeconds: route.durationSeconds
+            }
+          : { ...provider, routeDurationSeconds: etaToSeconds(provider.eta) };
+      })
+      .filter((provider) => {
+        const matchText = `${provider.name} ${provider.job} ${provider.city}`.toLowerCase().includes(search.toLowerCase());
+        const matchAvail = onlyAvailable ? provider.available : true;
         return matchText && matchAvail;
-      }),
-    [search, onlyAvailable]
-  );
+      })
+      .sort((a, b) => a.routeDurationSeconds - b.routeDurationSeconds);
+  }, [search, onlyAvailable, depanneurRouteMetrics]);
 
   const filteredMechanics = useMemo(
     () =>
@@ -552,7 +627,7 @@ export default function App() {
   // Carte de l'espace pro : sa propre position + les clients qui ont envoyé une demande
   const workerMapPoints = useMemo(() => {
     const isMeca = role === 'Mécanicien';
-    const me = (isMeca ? MECHANIC_PROVIDERS : DEPANNAGE_PROVIDERS)[0];
+    const me = isMeca ? MECHANIC_PROVIDERS[0] : (DEPANNAGE_PROVIDERS.find(isAlgiersProvider) || DEPANNAGE_PROVIDERS[0]);
     const self = me && {
       ...me,
       // position de démo propre à chaque métier (le dépanneur et le mécanicien ne sont pas au même endroit)
@@ -1015,7 +1090,7 @@ export default function App() {
           <div className="gps-only-container">
             <InteractiveMap
               tall
-              providers={ALL_PROVIDERS}
+              providers={ALL_PROVIDERS.filter((p) => p.type !== 'depanneur' || isAlgiersProvider(p))}
               selectedProvider={selectedProvider}
               showRoute
               onSelectProvider={(p) => {
@@ -1940,7 +2015,7 @@ export default function App() {
       </>
     );
   } else if (screen === 'favorites') {
-    const favItems = ALL_PROVIDERS.filter((p) => favorites.includes(p.id));
+    const favItems = ALL_PROVIDERS.filter((p) => favorites.includes(p.id) && (p.type !== 'depanneur' || isAlgiersProvider(p)));
     body = (
       <>
         {renderHeader('Mes favoris', 'home')}
@@ -2214,11 +2289,11 @@ export default function App() {
           <div className="auth-card">
             <div className="profile-top">
               <Avatar
-                src={role === 'Mécanicien' ? MECHANIC_PROVIDERS[0].photo : DEPANNAGE_PROVIDERS[0].photo}
+                src={role === 'Mécanicien' ? MECHANIC_PROVIDERS[0].photo : (DEPANNAGE_PROVIDERS.find(isAlgiersProvider) || DEPANNAGE_PROVIDERS[0]).photo}
                 initials={role === 'Mécanicien' ? 'RD' : 'ZN'}
                 large
               />
-              <h2>{userProfile.name !== 'Utilisateur Dépanne Go' ? userProfile.name : role === 'Mécanicien' ? 'Rafik Diagnostic' : 'Zineddine Nebbache'}</h2>
+              <h2>{userProfile.name !== 'Utilisateur Dépanne Go' ? userProfile.name : role === 'Mécanicien' ? 'Rafik Diagnostic' : 'Zineddine Nabach'}</h2>
               <span>{role} · Professionnel vérifié</span>
               <button type="button" className="edit-profile" onClick={() => go('profile-edit')}>
                 Modifier le profil
